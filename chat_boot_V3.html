@@ -7,7 +7,8 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#eef1f5;color:#17202a}
-header{position:sticky;top:0;background:#0f5c9e;color:#fff;padding:12px 16px;font-weight:600;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{position:sticky;top:0;background:#0f5c9e;color:#fff;padding:12px 16px;font-weight:600;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.nav-header{display:flex;gap:6px;flex-wrap:wrap}
 header a{color:#fff;text-decoration:none;font-size:13px;border:1px solid rgba(255,255,255,.45);padding:5px 10px;border-radius:999px;white-space:nowrap}
 main{max-width:640px;margin:auto;padding:16px}
 .msg{background:#fff;border-radius:14px;padding:12px 14px;margin:0 40px 10px 0;line-height:1.45;box-shadow:0 1px 2px rgba(0,0,0,.05)}
@@ -47,13 +48,61 @@ a{color:#0f5c9e}
 <body>
 <header>
   <span>Assistente de Troca Lexmark</span>
-  <a href="#erros">Erros comuns</a>
+  <nav class="nav-header" aria-label="Atalhos">
+    <a href="#wifi">Conexão Wi-Fi</a>
+    <a href="#erros">Erros comuns</a>
+  </nav>
 </header>
 <main>
   <div id="chat" aria-live="polite"></div>
   <div id="acoes"></div>
 </main>
 <script>
+const memoriaFallback = {};
+const storageSeguro = {
+  getItem(k) {
+    try { return window.localStorage.getItem(k); }
+    catch (e) { return Object.prototype.hasOwnProperty.call(memoriaFallback, k) ? memoriaFallback[k] : null; }
+  },
+  setItem(k, v) {
+    try { window.localStorage.setItem(k, v); }
+    catch (e) { memoriaFallback[k] = String(v); }
+  },
+  removeItem(k) {
+    try { window.localStorage.removeItem(k); }
+    catch (e) { delete memoriaFallback[k]; }
+  }
+};
+
+function mostrarErroFatal(msg) {
+  const chatEl = document.getElementById("chat");
+  if (!chatEl) return;
+  const box = document.createElement("div");
+  box.className = "msg alerta";
+  box.textContent = "Erro ao iniciar o assistente: " + (msg || "falha no script") + ". Se estiver no preview do WhatsApp, abra no Chrome ou Safari.";
+  chatEl.textContent = "";
+  chatEl.appendChild(box);
+}
+
+window.addEventListener("error", function (ev) {
+  const chatEl = document.getElementById("chat");
+  if (chatEl && !chatEl.children.length) {
+    mostrarErroFatal(ev.message);
+  }
+});
+
+function limparHashSeguro() {
+  try {
+    if (window.history && typeof window.history.replaceState === "function" && window.location.protocol !== "file:") {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      return;
+    }
+  } catch (e) {}
+  try {
+    if (window.location.hash) window.location.hash = "";
+  } catch (e) {}
+}
+
 const MODELOS = ["XM3350", "M3350", "MS531", "CS632", "CS963"];
 
 const CONTATOS = [
@@ -62,6 +111,29 @@ const CONTATOS = [
 ];
 
 const CATEGORIAS_ERRO = ["Todas", "Firmware", "Rede", "Segurança", "Papel/Suprimentos", "RAT/Evidências"];
+
+const GUIAS_WIFI = [
+  {
+    titulo: "1. Conectar a impressora ao Wi-Fi",
+    resumo: "No painel, vá em Configurações > Rede/Portas > Sem fio > Configurar no painel da impressora > Escolher rede. Depois, selecione a rede e digite a senha. Confira também se o \"Adaptador ativo\" está em Automático.",
+    passos: [
+      "Acesse Configurações > Rede/Portas > Sem fio > Configurar no painel da impressora > Escolher rede.",
+      "Selecione a rede Wi-Fi desejada e digite a senha.",
+      "Confirme se o \"Adaptador ativo\" está em Automático."
+    ],
+    verificacao: "Painel indica conexão Wi-Fi ativa e endereço IP válido na rede."
+  },
+  {
+    titulo: "2. Atualizar pelo painel (mais simples)",
+    resumo: "No painel, vá em Configurações > Dispositivo > Atualizar firmware. Depois, selecione Verificar atualizações e confirme com Concordo, iniciar atualização, se houver uma versão nova.",
+    passos: [
+      "Acesse Configurações > Dispositivo > Atualizar firmware.",
+      "Toque em Verificar atualizações.",
+      "Se houver uma versão nova, confirme com Concordo, iniciar atualização e aguarde a reinicialização."
+    ],
+    verificacao: "Equipamento reinicia e exibe a nova versão de firmware nas informações do sistema."
+  }
+];
 
 const ERROS_COMUNS = [
   {
@@ -308,8 +380,8 @@ function montarRoteiro(modelo) {
     t: "Antes da visita",
     i: [
       usaRufus
-        ? `Pendrive preparado com Rufus (MBR/FAT32), com os firmwares 240 e 250 do ${modelo}`
-        : `Pendrive FAT32 com o firmware homologado do ${modelo}`,
+        ? "Pendrive preparado com Rufus (MBR/FAT32), com os firmwares 240 e 250 do " + modelo
+        : "Pendrive FAT32 com o firmware homologado do " + modelo,
       "Arquivos do pendrive conferidos",
       "Segundo pendrive FAT32 de backup"
     ],
@@ -409,40 +481,37 @@ function montarRoteiro(modelo) {
   return [antes, antiga, ETAPA_NOVA_BASE, ETAPA_FIRMWARE, rede, ...extras, ETAPA_TESTES, ETAPA_FINAL, ETAPA_RAT];
 }
 
-const ROTEIROS = Object.fromEntries(MODELOS.map(m => [m, montarRoteiro(m)]));
+const ROTEIROS = MODELOS.reduce((acc, m) => {
+  acc[m] = montarRoteiro(m);
+  return acc;
+}, {});
 
-// Desativado: campo "Dados rápidos da RAT"
-const HABILITAR_DADOS_RAT = false;
+// Desativado: botão "Conexão Wi-Fi" no corpo da tela inicial (mantido apenas no topo)
+const HABILITAR_WIFI_NO_CORPO = false;
 
 const STORAGE_KEY = "troca2_cache_2h";
-const CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2 horas
+const CACHE_TTL_MS = 2 * 60 * 60 * 1000;
 
-let estado = {
-  m: null,
-  n: 0,
-  checks: {}
-};
+let estado = { m: null, n: 0, checks: {} };
 
 function limparCache() {
   estado = { m: null, n: 0, checks: {} };
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch (e) {}
+  storageSeguro.removeItem(STORAGE_KEY);
 }
 
 function carregarCache() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = storageSeguro.getItem(STORAGE_KEY);
     if (!raw) return;
     const payload = JSON.parse(raw);
     if (!payload || typeof payload.expiraEm !== "number" || Date.now() > payload.expiraEm) {
-      localStorage.removeItem(STORAGE_KEY);
+      storageSeguro.removeItem(STORAGE_KEY);
       return;
     }
     const s = payload.estado;
-    if (s && MODELOS.includes(s.m)) {
+    if (s && MODELOS.indexOf(s.m) !== -1) {
       const maxN = ROTEIROS[s.m].length;
-      const nValido = Number.isInteger(s.n) ? Math.max(0, Math.min(s.n, maxN)) : 0;
+      const nValido = typeof s.n === "number" && isFinite(s.n) ? Math.max(0, Math.min(Math.floor(s.n), maxN)) : 0;
       estado = {
         m: s.m,
         n: nValido,
@@ -455,14 +524,13 @@ function carregarCache() {
 function salvar() {
   try {
     if (!estado.m) {
-      localStorage.removeItem(STORAGE_KEY);
+      storageSeguro.removeItem(STORAGE_KEY);
       return;
     }
-    const payload = {
+    storageSeguro.setItem(STORAGE_KEY, JSON.stringify({
       expiraEm: Date.now() + CACHE_TTL_MS,
       estado
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    }));
   } catch (e) {}
 }
 
@@ -492,33 +560,66 @@ function linkBtn(texto, href, classe) {
   return a;
 }
 
-function ir(m, n, limparTudo = false) {
+function ir(m, n, limparTudo) {
   if (limparTudo) {
     limparCache();
-    location.hash = "";
+    limparHashSeguro();
     mostrar();
     return;
   }
-  estado = {
-    m,
-    n,
-    checks: estado.checks
-  };
+  estado = { m, n, checks: estado.checks };
   salvar();
-  location.hash = "";
+  limparHashSeguro();
   mostrar();
 }
 
 function chaveEtapa(modelo, idx) {
-  return `${modelo}:${idx}`;
+  return modelo + ":" + idx;
 }
 
 function parseHash() {
-  const h = location.hash || "";
-  if (!h.startsWith("#erros")) return null;
+  const h = window.location.hash || "";
+  if (h === "#wifi" || h.indexOf("#wifi/") === 0) return { pagina: "wifi" };
+  if (h.indexOf("#erros") !== 0) return null;
   const partes = h.split("/");
-  const modelo = partes[1] && MODELOS.includes(partes[1]) ? partes[1] : "TODOS";
+  const modelo = partes[1] && MODELOS.indexOf(partes[1]) !== -1 ? partes[1] : "TODOS";
   return { pagina: "erros", modelo };
+}
+
+function normalizar(str) {
+  const s = String(str || "").toLowerCase();
+  try {
+    return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  } catch (e) {
+    return s;
+  }
+}
+
+function mostrarWifi() {
+  chat.textContent = "";
+  acoes.textContent = "";
+
+  const topo = el("div", null, "msg");
+  topo.appendChild(el("strong", "Conexão Wi-Fi e atualização pelo painel"));
+  topo.appendChild(el("p", "Passo a passo rápido para conectar ao Wi-Fi e atualizar o firmware sem pendrive."));
+  chat.appendChild(topo);
+
+  GUIAS_WIFI.forEach(guia => {
+    const card = el("div", null, "erro-card sev-media");
+    card.appendChild(el("h3", guia.titulo));
+    card.appendChild(el("p", guia.resumo));
+
+    const ol = document.createElement("ol");
+    guia.passos.forEach(p => ol.appendChild(el("li", p)));
+    card.appendChild(ol);
+
+    card.appendChild(el("p", "Como verificar: " + guia.verificacao));
+    chat.appendChild(card);
+  });
+
+  acoes.appendChild(linkBtn(estado.m ? "Voltar ao roteiro (" + estado.m + ")" : "Voltar à tela inicial", "#", "p"));
+  acoes.appendChild(linkBtn("Erros comuns", estado.m ? "#erros/" + estado.m : "#erros", "sec"));
+  try { window.scrollTo(0, 0); } catch (e) {}
 }
 
 function mostrarErros(modeloInicial) {
@@ -547,7 +648,7 @@ function mostrarErros(modeloInicial) {
   chat.appendChild(barraCat);
   chat.appendChild(listaContainer);
 
-  const chipsModelo = new Map();
+  const chipsModelo = {};
   ["TODOS", ...MODELOS].forEach(m => {
     const b = document.createElement("button");
     b.type = "button";
@@ -558,11 +659,11 @@ function mostrarErros(modeloInicial) {
       atualizarChips();
       renderLista();
     };
-    chipsModelo.set(m, b);
+    chipsModelo[m] = b;
     barraModelo.appendChild(b);
   });
 
-  const chipsCat = new Map();
+  const chipsCat = {};
   CATEGORIAS_ERRO.forEach(cat => {
     const b = document.createElement("button");
     b.type = "button";
@@ -573,41 +674,27 @@ function mostrarErros(modeloInicial) {
       atualizarChips();
       renderLista();
     };
-    chipsCat.set(cat, b);
+    chipsCat[cat] = b;
     barraCat.appendChild(b);
   });
 
   function atualizarChips() {
-    chipsModelo.forEach((btn, m) => btn.classList.toggle("ativo", filtroModelo === m));
-    chipsCat.forEach((btn, cat) => btn.classList.toggle("ativo", filtroCategoria === cat));
-  }
-
-  function normalizar(str) {
-    return String(str || "")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
+    Object.keys(chipsModelo).forEach(m => chipsModelo[m].classList.toggle("ativo", filtroModelo === m));
+    Object.keys(chipsCat).forEach(cat => chipsCat[cat].classList.toggle("ativo", filtroCategoria === cat));
   }
 
   function renderLista() {
     const q = normalizar(busca.value).trim();
     const filtrados = ERROS_COMUNS.filter(item => {
-      const okModelo = filtroModelo === "TODOS" || item.modelos.includes(filtroModelo);
+      const okModelo = filtroModelo === "TODOS" || item.modelos.indexOf(filtroModelo) !== -1;
       const okCat = filtroCategoria === "Todas" || item.categoria === filtroCategoria;
       if (!okModelo || !okCat) return false;
       if (!q) return true;
-
       const texto = normalizar([
-        item.titulo,
-        item.sintoma,
-        item.causaRaiz,
-        item.verificacao,
-        item.categoria,
-        item.severidade,
-        ...(item.passos || []),
-        ...(item.modelos || [])
+        item.titulo, item.sintoma, item.causaRaiz, item.verificacao,
+        item.categoria, item.severidade, ...(item.passos || []), ...(item.modelos || [])
       ].join(" "));
-      return texto.includes(q);
+      return texto.indexOf(q) !== -1;
     });
 
     listaContainer.textContent = "";
@@ -617,22 +704,22 @@ function mostrarErros(modeloInicial) {
     }
 
     filtrados.forEach(item => {
-      const card = el("div", null, `erro-card sev-${item.severidade}`);
+      const card = el("div", null, "erro-card sev-" + item.severidade);
       const meta = el("div", null, "erro-meta");
       meta.appendChild(el("span", item.categoria, "badge"));
-      meta.appendChild(el("span", `Severidade: ${item.severidade}`, "badge"));
+      meta.appendChild(el("span", "Severidade: " + item.severidade, "badge"));
       meta.appendChild(el("span", item.modelos.join(", ")));
       card.appendChild(meta);
 
       card.appendChild(el("h3", item.titulo));
-      card.appendChild(el("p", `Sintoma: ${item.sintoma}`));
-      card.appendChild(el("p", `Causa provável: ${item.causaRaiz}`));
+      card.appendChild(el("p", "Sintoma: " + item.sintoma));
+      card.appendChild(el("p", "Causa provável: " + item.causaRaiz));
 
       const ol = document.createElement("ol");
       item.passos.forEach(p => ol.appendChild(el("li", p)));
       card.appendChild(ol);
 
-      card.appendChild(el("p", `Como verificar: ${item.verificacao}`));
+      card.appendChild(el("p", "Como verificar: " + item.verificacao));
       listaContainer.appendChild(card);
     });
   }
@@ -640,126 +727,141 @@ function mostrarErros(modeloInicial) {
   const dispararBusca = () => renderLista();
   busca.addEventListener("input", dispararBusca);
   busca.addEventListener("search", dispararBusca);
-  busca.addEventListener("keydown", e => {
-    if (e.key === "Enter") e.preventDefault();
-  });
+  busca.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
 
   atualizarChips();
   renderLista();
 
-  acoes.appendChild(linkBtn(estado.m ? `Voltar ao roteiro (${estado.m})` : "Voltar à tela inicial", "#", "p"));
-  scrollTo(0, 0);
+  acoes.appendChild(linkBtn(estado.m ? "Voltar ao roteiro (" + estado.m + ")" : "Voltar à tela inicial", "#", "p"));
+  try { window.scrollTo(0, 0); } catch (e) {}
 }
 
 function mostrar() {
-  const rota = parseHash();
-  if (rota && rota.pagina === "erros") {
-    mostrarErros(rota.modelo);
-    return;
-  }
-
-  chat.textContent = "";
-  acoes.textContent = "";
-
-  if (!estado.m) {
-    chat.appendChild(el("div", "Olá! Qual é o modelo da impressora deste chamado?", "msg"));
-
-    MODELOS.forEach(m => {
-      const card = el("div", null, "modelo-card");
-      card.appendChild(el("strong", m));
-      const grp = el("div", null, "modelo-acoes");
-
-      const btnIniciar = document.createElement("button");
-      btnIniciar.type = "button";
-      btnIniciar.className = "p";
-      btnIniciar.textContent = "Iniciar roteiro";
-      btnIniciar.onclick = () => ir(m, 0);
-
-      grp.append(btnIniciar, linkBtn("Erros comuns", `#erros/${m}`, "sec"));
-      card.appendChild(grp);
-      chat.appendChild(card);
-    });
-
-    const contatos = el("div", null, "msg");
-    contatos.appendChild(el("strong", "Contatos"));
-    CONTATOS.forEach(({ nome, fone }) => {
-      const p = el("p");
-      const l = el("a", nome);
-      l.href = "https://wa.me/" + fone;
-      l.target = "_blank";
-      l.rel = "noopener noreferrer";
-      p.append(l);
-      contatos.appendChild(p);
-    });
-    chat.appendChild(contatos);
-    return;
-  }
-
-  const lista = ROTEIROS[estado.m];
-  const topoModelo = el("div", null, "msg eu");
-  topoModelo.appendChild(el("div", `Modelo: ${estado.m}`));
-  const atalho = linkBtn("Erros comuns deste modelo", `#erros/${estado.m}`, "sec");
-  atalho.style.marginTop = "8px";
-  topoModelo.appendChild(atalho);
-  chat.appendChild(topoModelo);
-
-  if (estado.n >= lista.length) {
-    chat.appendChild(el("div", "Todas as etapas foram marcadas. Confira os anexos da RAT antes de sair do local.", "msg"));
-  } else {
-    const etapa = lista[estado.n];
-    const k = chaveEtapa(estado.m, estado.n);
-    const marcados = Array.isArray(estado.checks[k])
-      ? estado.checks[k]
-      : etapa.i.map(() => false);
-
-    const bloco = el("div", null, "msg");
-    bloco.appendChild(el("div", `Etapa ${estado.n + 1} de ${lista.length}`, "progresso"));
-    bloco.appendChild(el("strong", etapa.t));
-    chat.appendChild(bloco);
-
-    if (etapa.a) {
-      const aviso = el("div", null, "msg alerta");
-      etapa.a.split(/(https:\/\/wa\.me\/\d+)/).forEach(p => {
-        if (p.startsWith("https://")) {
-          const l = el("a", "Abrir conversa");
-          l.href = p;
-          l.target = "_blank";
-          l.rel = "noopener noreferrer";
-          aviso.append(l);
-        } else {
-          aviso.append(p);
-        }
-      });
-      chat.appendChild(aviso);
+  try {
+    const rota = parseHash();
+    if (rota && rota.pagina === "wifi") {
+      mostrarWifi();
+      return;
+    }
+    if (rota && rota.pagina === "erros") {
+      mostrarErros(rota.modelo);
+      return;
     }
 
-    const caixa = el("div", null, "msg");
-    const inputs = etapa.i.map((texto, idx) => {
-      const l = el("label");
-      const c = el("input");
-      c.type = "checkbox";
-      c.checked = Boolean(marcados[idx]);
-      l.append(c, el("span", texto));
-      caixa.appendChild(l);
-      return c;
+    chat.textContent = "";
+    acoes.textContent = "";
+
+    if (!estado.m) {
+      const inicioCaixa = el("div", null, "msg");
+      inicioCaixa.appendChild(el("div", "Olá! Qual é o modelo da impressora deste chamado?"));
+      if (HABILITAR_WIFI_NO_CORPO) {
+        const btnWifiInicio = linkBtn("Conexão Wi-Fi", "#wifi", "sec");
+        btnWifiInicio.style.marginTop = "8px";
+        inicioCaixa.appendChild(btnWifiInicio);
+      }
+      chat.appendChild(inicioCaixa);
+
+      MODELOS.forEach(m => {
+        const card = el("div", null, "modelo-card");
+        card.appendChild(el("strong", m));
+        const grp = el("div", null, "modelo-acoes");
+
+        const btnIniciar = document.createElement("button");
+        btnIniciar.type = "button";
+        btnIniciar.className = "p";
+        btnIniciar.textContent = "Iniciar roteiro";
+        btnIniciar.onclick = () => ir(m, 0);
+
+        grp.appendChild(btnIniciar);
+        grp.appendChild(linkBtn("Erros comuns", "#erros/" + m, "sec"));
+        card.appendChild(grp);
+        chat.appendChild(card);
+      });
+
+      const contatos = el("div", null, "msg");
+      contatos.appendChild(el("strong", "Contatos"));
+      CONTATOS.forEach(({ nome, fone }) => {
+        const p = el("p");
+        const l = el("a", nome);
+        l.href = "https://wa.me/" + fone;
+        l.target = "_blank";
+        l.rel = "noopener noreferrer";
+        p.appendChild(l);
+        contatos.appendChild(p);
+      });
+      chat.appendChild(contatos);
+      return;
+    }
+
+    const lista = ROTEIROS[estado.m];
+    const topoModelo = el("div", null, "msg eu");
+    topoModelo.appendChild(el("div", "Modelo: " + estado.m));
+    const atalho = linkBtn("Erros comuns deste modelo", "#erros/" + estado.m, "sec");
+    atalho.style.marginTop = "8px";
+    topoModelo.appendChild(atalho);
+    chat.appendChild(topoModelo);
+
+    if (estado.n >= lista.length) {
+      chat.appendChild(el("div", "Todas as etapas foram marcadas. Confira os anexos da RAT antes de sair do local.", "msg"));
+    } else {
+      const etapa = lista[estado.n];
+      const k = chaveEtapa(estado.m, estado.n);
+      const marcados = Array.isArray(estado.checks[k])
+        ? estado.checks[k]
+        : etapa.i.map(() => false);
+
+      const bloco = el("div", null, "msg");
+      bloco.appendChild(el("div", "Etapa " + (estado.n + 1) + " de " + lista.length, "progresso"));
+      bloco.appendChild(el("strong", etapa.t));
+      chat.appendChild(bloco);
+
+      if (etapa.a) {
+        const aviso = el("div", null, "msg alerta");
+        etapa.a.split(/(https:\/\/wa\.me\/\d+)/).forEach(p => {
+          if (p.indexOf("https://") === 0) {
+            const l = el("a", "Abrir conversa");
+            l.href = p;
+            l.target = "_blank";
+            l.rel = "noopener noreferrer";
+            aviso.appendChild(l);
+          } else {
+            aviso.appendChild(document.createTextNode(p));
+          }
+        });
+        chat.appendChild(aviso);
+      }
+
+      const caixa = el("div", null, "msg");
+      const inputs = etapa.i.map((texto, idx) => {
+        const l = el("label");
+        const c = el("input");
+        c.type = "checkbox";
+        c.checked = Boolean(marcados[idx]);
+        l.appendChild(c);
+        l.appendChild(el("span", texto));
+        caixa.appendChild(l);
+        return c;
+      });
+      chat.appendChild(caixa);
+
+      const ok = botao("Concluído, próxima", () => ir(estado.m, estado.n + 1), "p");
+      const atualizarEstado = () => {
+        estado.checks[k] = inputs.map(c => c.checked);
+        salvar();
+        ok.disabled = inputs.some(c => !c.checked);
+      };
+      atualizarEstado();
+      caixa.onchange = atualizarEstado;
+    }
+
+    if (estado.n > 0) botao("Voltar", () => ir(estado.m, estado.n - 1));
+    botao("Novo chamado", () => {
+      if (window.confirm("Apagar o andamento atual?")) ir(null, 0, true);
     });
-    chat.appendChild(caixa);
-
-    const ok = botao("Concluído, próxima", () => ir(estado.m, estado.n + 1), "p");
-    const atualizarEstado = () => {
-      estado.checks[k] = inputs.map(c => c.checked);
-      salvar();
-      ok.disabled = inputs.some(c => !c.checked);
-    };
-    atualizarEstado();
-    caixa.onchange = atualizarEstado;
+    try { window.scrollTo(0, 0); } catch (e) {}
+  } catch (err) {
+    mostrarErroFatal(err && err.message ? err.message : String(err));
   }
-
-  if (estado.n > 0) botao("Voltar", () => ir(estado.m, estado.n - 1));
-  botao("Novo chamado", () => {
-    if (confirm("Apagar o andamento atual?")) ir(null, 0, true);
-  });
-  scrollTo(0, 0);
 }
 
 window.addEventListener("hashchange", mostrar);
