@@ -50,6 +50,8 @@ a{color:#0f5c9e}
   <span>Assistente de Troca Lexmark</span>
   <nav class="nav-header" aria-label="Atalhos">
     <a href="#wifi">Conexão Wi-Fi</a>
+    <a href="#relatorios">Relatórios</a>
+    <a href="#bandejas">Bandejas</a>
     <a href="#erros">Erros comuns</a>
   </nav>
 </header>
@@ -132,6 +134,63 @@ const GUIAS_WIFI = [
       "Se houver uma versão nova, confirme com Concordo, iniciar atualização e aguarde a reinicialização."
     ],
     verificacao: "Equipamento reinicia e exibe a nova versão de firmware nas informações do sistema."
+  }
+];
+
+const GUIAS_RELATORIOS = [
+  {
+    titulo: "1. Relatório de Rede (Página de configuração de rede)",
+    resumo: "Exibe o endereço IP, endereço MAC, status da conexão e configurações de rede/Wi-Fi.",
+    passos: [
+      "Na tela inicial do painel de controle, toque em Configurações (ícone de engrenagem).",
+      "Toque em Relatórios.",
+      "Selecione Rede.",
+      "Toque em Página de configuração de rede para iniciar a impressão."
+    ],
+    verificacao: "Folha impressa contém IP, MAC, status da conexão e parâmetros de rede/Wi-Fi."
+  },
+  {
+    titulo: "2. Relatório de Estatísticas (Estatísticas do dispositivo)",
+    resumo: "Mostra o contador total de páginas impressas/digitalizadas, status dos suprimentos (toner e unidade de imagem) e histórico de uso.",
+    passos: [
+      "Na tela inicial do painel de controle, toque em Configurações.",
+      "Toque em Relatórios.",
+      "Selecione Dispositivo.",
+      "Toque em Estatísticas do dispositivo para imprimir o relatório."
+    ],
+    verificacao: "Folha impressa exibe contadores, status de toner/unidade de imagem e histórico de uso."
+  }
+];
+
+const GUIAS_BANDEJAS = [
+  {
+    titulo: "Passo 1: Ajuste físico das bandejas",
+    resumo: "Para configurar tanto a Lexmark XM3350 quanto a M3350 com A5/Cartão na Bandeja 1 e A4 na Bandeja 2, ajuste primeiro as guias físicas dentro das gavetas. O caminho de menus é o mesmo nos dois modelos.",
+    passos: [
+      "Bandeja 1 (A5 / Cartão): puxe a gaveta, coloque o papel A5 ou cartão e ajuste as guias azuladas de largura e comprimento para encostarem levemente nas bordas do papel. Feche a gaveta.",
+      "Bandeja 2 (A4): puxe a gaveta opcional inferior, coloque o papel A4 e ajuste as guias para a marcação A4. Feche a gaveta."
+    ],
+    verificacao: "Guias encostam levemente nas bordas sem envergar o papel e gavetas fecham sem travar."
+  },
+  {
+    titulo: "Passo 2: Configurar Tamanho e Tipo no painel",
+    resumo: "Na tela inicial da impressora, defina tamanho e mídia para cada gaveta após o ajuste físico.",
+    passos: [
+      "Toque em Configurações (ícone de engrenagem) > Papel > Configuração de bandeja > Tamanho/tipo do papel.",
+      "Selecione Bandeja 1 e defina: Tamanho do papel = A5; Tipo de papel = Cartão (ou Papel comum para sulfite A5 comum — Cartão ajuda a evitar puxar da outra bandeja e ajusta a temperatura do fusor para gramaturas maiores).",
+      "Volte uma tela, selecione Bandeja 2 e defina: Tamanho do papel = A4; Tipo de papel = Papel comum."
+    ],
+    verificacao: "Painel exibe Bandeja 1 com A5/Cartão (ou Comum) e Bandeja 2 com A4/Papel comum."
+  },
+  {
+    titulo: "Passo 3: Bandeja 2 como padrão e bloqueio de troca automática",
+    resumo: "Deixe a Bandeja 2 como padrão e evite que a impressora misture formatos ou puxe a gaveta errada. Dica no PC: deixe a origem do driver em Seleção automática e escolha apenas tamanho (A5/A4) e tipo (Cartão/Comum).",
+    passos: [
+      "Orientação do A5 (se necessário): Configurações > Dispositivo > Manutenção > Menu de Configuração > Configuração de bandeja > Carregamento A5: escolha Margem curta (em pé) ou Margem longa (deitado).",
+      "Desativar substituição automática: Configurações > Papel > Configuração de bandeja > Trocar tamanho > Desativado (evita sair de Todos listados).",
+      "Bandeja padrão (obrigatório): em Configurações > Papel > Configuração de bandeja > Origem padrão, deixe selecionado Bandeja 2."
+    ],
+    verificacao: "Origem padrão está em Bandeja 2, impressões A5/Cartão saem da Bandeja 1 e A4 saem da Bandeja 2 sem troca automática."
   }
 ];
 
@@ -342,8 +401,8 @@ const ETAPA_TESTES = {
   t: "Testes e relatórios da nova",
   i: [
     "Impressão de teste validada",
-    "Página de Estatísticas da NOVA impressa",
-    "Página de Rede da NOVA impressa"
+    "Estatísticas da NOVA: Configurações > Relatórios > Dispositivo > Estatísticas do dispositivo",
+    "Rede da NOVA: Configurações > Relatórios > Rede > Página de configuração de rede"
   ],
   a: null
 };
@@ -363,14 +422,17 @@ const ETAPA_FINAL = {
 const ETAPA_RAT = {
   t: "Encerramento da RAT",
   i: [
-    "Anexadas: Estatísticas e Rede da antiga",
-    "Anexadas: Estatísticas e Rede da nova",
+    "Anexadas: Estatísticas (Relatórios > Dispositivo) e Rede (Relatórios > Rede) da antiga",
+    "Anexadas: Estatísticas (Relatórios > Dispositivo) e Rede (Relatórios > Rede) da nova",
     "Registrados: NS antigo e NS novo",
     "Registrado: IP configurado",
     "Registrada: validação dos testes"
   ],
   a: "Sem essas evidências, o chamado volta para o técnico."
 };
+
+// Desativado: etapa de configuração de bandejas nos roteiros (mantida apenas no topo em #bandejas)
+const HABILITAR_BANDEJAS_NO_ROTEIRO = false;
 
 function montarRoteiro(modelo) {
   const isMfpAntiga = modelo === "XM3350" || modelo === "M3350" || modelo === "CS632" || modelo === "CS963";
@@ -396,8 +458,8 @@ function montarRoteiro(modelo) {
           "Bloquear o IP 172.30.95.16 (somente impressão) em Rede/Portas > TCP/IP > Lista de servidores restritos",
           "Segurança > Métodos de Login > Gerenciar Permissões > Acesso às Funções: Copiar Função desmarcada",
           "Cadeado validado na função cópia",
-          "Página de Estatísticas da ANTIGA impressa",
-          "Página de Rede da ANTIGA impressa"
+          "Estatísticas da ANTIGA: Configurações > Relatórios > Dispositivo > Estatísticas do dispositivo",
+          "Rede da ANTIGA: Configurações > Relatórios > Rede > Página de configuração de rede"
         ],
         a: "NÃO retire o equipamento antigo do local."
       }
@@ -407,8 +469,8 @@ function montarRoteiro(modelo) {
         i: [
           "IP, máscara, gateway e NS da antiga registrados",
           "Bloquear o IP 172.30.95.16 (somente impressão) em Rede/Portas > TCP/IP > Lista de servidores restritos",
-          "Página de Estatísticas da ANTIGA impressa",
-          "Página de Rede da ANTIGA impressa"
+          "Estatísticas da ANTIGA: Configurações > Relatórios > Dispositivo > Estatísticas do dispositivo",
+          "Rede da ANTIGA: Configurações > Relatórios > Rede > Página de configuração de rede"
         ],
         a: "NÃO retire o equipamento antigo do local."
       }
@@ -420,8 +482,8 @@ function montarRoteiro(modelo) {
           "Rede/Portas > TCP/IP > Lista de servidores restritos: IP do guia adicionado",
           "Opções da lista: Bloquear somente impressão",
           ...(isMfpAntiga ? ["Se for multifuncional: cópia bloqueada e cadeado validado"] : []),
-          "Página de Estatísticas da ANTIGA impressa",
-          "Página de Rede da ANTIGA impressa"
+          "Estatísticas da ANTIGA: Configurações > Relatórios > Dispositivo > Estatísticas do dispositivo",
+          "Rede da ANTIGA: Configurações > Relatórios > Rede > Página de configuração de rede"
         ],
         a: null
       };
@@ -442,9 +504,9 @@ function montarRoteiro(modelo) {
   };
 
   const extras = [];
-  if (modelo === "XM3350") {
+  if (modelo === "XM3350" || modelo === "M3350") {
     extras.push({
-      t: "Ajustes da XM3350",
+      t: "Ajustes da " + modelo,
       i: [
         "Configurações > Dispositivo > Ícones visíveis da tela inicial",
         "Ícones de atalho: Cópia habilitada",
@@ -452,18 +514,20 @@ function montarRoteiro(modelo) {
       ],
       a: null
     });
-    extras.push({
-      t: "Configuração das bandejas (XM3350)",
-      i: [
-        "1. Desvincular as bandejas: Configurações > Papel > Config. de bandeja > Vincular bandejas > Desativado",
-        "2. Acessar Configurações > Papel > Config. de bandeja > Tamanho/tipo do papel",
-        "2. Bandeja 1: tamanho A5; tipo Cartão (se imprimir cartões) ou Papel comum (se só A5)",
-        "2. Bandeja 2: tamanho A4, tipo Papel comum (tipo igual ao papel carregado)",
-        "3. Origem padrão: selecionar Bandeja 2 (vale para todos os trabalhos)",
-        "4. Carregamento A5: configurar Margem longa se necessário (vale para todas as origens) e ajustar guias da Bandeja 1 ao tamanho A5"
-      ],
-      a: "Bandeja 1 aceita apenas um tipo configurável por vez. Padrão de fábrica da origem é Bandeja 1; vinculação exige mesmo tamanho e tipo."
-    });
+    if (HABILITAR_BANDEJAS_NO_ROTEIRO) {
+      extras.push({
+        t: "Configuração das bandejas (" + modelo + ")",
+        i: [
+          "Guias físicas ajustadas: Bandeja 1 (A5/Cartão, guias azuladas) e Bandeja 2 (A4, marcação A4)",
+          "Configurações > Papel > Configuração de bandeja > Tamanho/tipo do papel: Bandeja 1 = A5 / Cartão (ou Comum)",
+          "Bandeja 2 = A4 / Papel comum",
+          "Carregamento A5 (Manutenção > Menu de Configuração > Configuração de bandeja): Margem curta ou Margem longa",
+          "Configuração de bandeja > Trocar tamanho = Desativado (evita troca automática)",
+          "Origem padrão = Bandeja 2 (obrigatório); driver do PC em Seleção automática"
+        ],
+        a: "Deixe a Bandeja 2 como padrão e evite Trocar tamanho em Todos listados. Definir Cartão ajusta o fusor para gramaturas maiores e reduz troca indevida."
+      });
+    }
   }
   if (modelo === "MS531") {
     extras.push({
@@ -488,6 +552,8 @@ const ROTEIROS = MODELOS.reduce((acc, m) => {
 
 // Desativado: botão "Conexão Wi-Fi" no corpo da tela inicial (mantido apenas no topo)
 const HABILITAR_WIFI_NO_CORPO = false;
+// Desativado: botões "Erros comuns" no corpo da página (mantido apenas no topo)
+const HABILITAR_ERROS_NO_CORPO = false;
 
 const STORAGE_KEY = "troca2_cache_2h";
 const CACHE_TTL_MS = 2 * 60 * 60 * 1000;
@@ -580,6 +646,8 @@ function chaveEtapa(modelo, idx) {
 function parseHash() {
   const h = window.location.hash || "";
   if (h === "#wifi" || h.indexOf("#wifi/") === 0) return { pagina: "wifi" };
+  if (h === "#relatorios" || h.indexOf("#relatorios/") === 0) return { pagina: "relatorios" };
+  if (h === "#bandejas" || h.indexOf("#bandejas/") === 0) return { pagina: "bandejas" };
   if (h.indexOf("#erros") !== 0) return null;
   const partes = h.split("/");
   const modelo = partes[1] && MODELOS.indexOf(partes[1]) !== -1 ? partes[1] : "TODOS";
@@ -618,7 +686,72 @@ function mostrarWifi() {
   });
 
   acoes.appendChild(linkBtn(estado.m ? "Voltar ao roteiro (" + estado.m + ")" : "Voltar à tela inicial", "#", "p"));
-  acoes.appendChild(linkBtn("Erros comuns", estado.m ? "#erros/" + estado.m : "#erros", "sec"));
+  acoes.appendChild(linkBtn("Relatórios", "#relatorios", "sec"));
+  acoes.appendChild(linkBtn("Bandejas", "#bandejas", "sec"));
+  if (HABILITAR_ERROS_NO_CORPO) {
+    acoes.appendChild(linkBtn("Erros comuns", estado.m ? "#erros/" + estado.m : "#erros", "sec"));
+  }
+  try { window.scrollTo(0, 0); } catch (e) {}
+}
+
+function mostrarRelatorios() {
+  chat.textContent = "";
+  acoes.textContent = "";
+
+  const topo = el("div", null, "msg");
+  topo.appendChild(el("strong", "Relatórios pelo painel da impressora"));
+  topo.appendChild(el("p", "Impressão de configuração de rede e estatísticas do dispositivo (antiga e nova)."));
+  chat.appendChild(topo);
+
+  GUIAS_RELATORIOS.forEach(guia => {
+    const card = el("div", null, "erro-card sev-media");
+    card.appendChild(el("h3", guia.titulo));
+    card.appendChild(el("p", guia.resumo));
+
+    const ol = document.createElement("ol");
+    guia.passos.forEach(p => ol.appendChild(el("li", p)));
+    card.appendChild(ol);
+
+    card.appendChild(el("p", "Como verificar: " + guia.verificacao));
+    chat.appendChild(card);
+  });
+
+  acoes.appendChild(linkBtn(estado.m ? "Voltar ao roteiro (" + estado.m + ")" : "Voltar à tela inicial", "#", "p"));
+  acoes.appendChild(linkBtn("Conexão Wi-Fi", "#wifi", "sec"));
+  acoes.appendChild(linkBtn("Bandejas", "#bandejas", "sec"));
+  if (HABILITAR_ERROS_NO_CORPO) {
+    acoes.appendChild(linkBtn("Erros comuns", estado.m ? "#erros/" + estado.m : "#erros", "sec"));
+  }
+  try { window.scrollTo(0, 0); } catch (e) {}
+}
+
+function mostrarBandejas() {
+  chat.textContent = "";
+  acoes.textContent = "";
+
+  const topo = el("div", null, "msg");
+  topo.appendChild(el("strong", "Configuração de bandejas (XM3350 e M3350)"));
+  topo.appendChild(el("p", "A5/Cartão na Bandeja 1, A4 na Bandeja 2 (padrão) e bloqueio de troca automática."));
+  chat.appendChild(topo);
+
+  GUIAS_BANDEJAS.forEach(guia => {
+    const card = el("div", null, "erro-card sev-media");
+    card.appendChild(el("h3", guia.titulo));
+    card.appendChild(el("p", guia.resumo));
+
+    const ol = document.createElement("ol");
+    guia.passos.forEach(p => ol.appendChild(el("li", p)));
+    card.appendChild(ol);
+
+    card.appendChild(el("p", "Como verificar: " + guia.verificacao));
+    chat.appendChild(card);
+  });
+
+  acoes.appendChild(linkBtn(estado.m ? "Voltar ao roteiro (" + estado.m + ")" : "Voltar à tela inicial", "#", "p"));
+  acoes.appendChild(linkBtn("Relatórios", "#relatorios", "sec"));
+  if (HABILITAR_ERROS_NO_CORPO) {
+    acoes.appendChild(linkBtn("Erros comuns", estado.m ? "#erros/" + estado.m : "#erros", "sec"));
+  }
   try { window.scrollTo(0, 0); } catch (e) {}
 }
 
@@ -743,6 +876,14 @@ function mostrar() {
       mostrarWifi();
       return;
     }
+    if (rota && rota.pagina === "relatorios") {
+      mostrarRelatorios();
+      return;
+    }
+    if (rota && rota.pagina === "bandejas") {
+      mostrarBandejas();
+      return;
+    }
     if (rota && rota.pagina === "erros") {
       mostrarErros(rota.modelo);
       return;
@@ -773,7 +914,9 @@ function mostrar() {
         btnIniciar.onclick = () => ir(m, 0);
 
         grp.appendChild(btnIniciar);
-        grp.appendChild(linkBtn("Erros comuns", "#erros/" + m, "sec"));
+        if (HABILITAR_ERROS_NO_CORPO) {
+          grp.appendChild(linkBtn("Erros comuns", "#erros/" + m, "sec"));
+        }
         card.appendChild(grp);
         chat.appendChild(card);
       });
@@ -796,9 +939,11 @@ function mostrar() {
     const lista = ROTEIROS[estado.m];
     const topoModelo = el("div", null, "msg eu");
     topoModelo.appendChild(el("div", "Modelo: " + estado.m));
-    const atalho = linkBtn("Erros comuns deste modelo", "#erros/" + estado.m, "sec");
-    atalho.style.marginTop = "8px";
-    topoModelo.appendChild(atalho);
+    if (HABILITAR_ERROS_NO_CORPO) {
+      const atalho = linkBtn("Erros comuns deste modelo", "#erros/" + estado.m, "sec");
+      atalho.style.marginTop = "8px";
+      topoModelo.appendChild(atalho);
+    }
     chat.appendChild(topoModelo);
 
     if (estado.n >= lista.length) {
