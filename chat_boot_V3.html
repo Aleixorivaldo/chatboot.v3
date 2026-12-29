@@ -220,8 +220,8 @@ const ERROS_COMUNS = [
     causaRaiz: "Sistema de arquivos incompatível, tabela de partição incorreta ou mídia corrompida.",
     passos: [
       "Verifique se o pendrive está formatado em FAT32 (evite exFAT/NTFS).",
-      "Teste o segundo pendrive de backup e confira se os arquivos não estão corrompidos.",
-      "Se usar XM3350 ou MS531, recrie o pendrive com Rufus (MBR/FAT32); evite Diskpart."
+      "Teste o segundo pendrive de backup e confira se os arquivos foram extraídos e não estão corrompidos.",
+      "Se necessário, formate em FAT32 pelo Windows ou recrie com Rufus (MBR/FAT32)."
     ],
     verificacao: "Menu USB reconhece o dispositivo e lista os arquivos do modelo."
   },
@@ -436,18 +436,18 @@ const HABILITAR_BANDEJAS_NO_ROTEIRO = false;
 
 function montarRoteiro(modelo) {
   const isMfpAntiga = modelo === "XM3350" || modelo === "M3350" || modelo === "CS632" || modelo === "CS963";
-  const usaRufus = modelo === "XM3350" || modelo === "MS531";
+  const usaPacote240 = modelo === "XM3350" || modelo === "MS531";
 
   const antes = {
     t: "Antes da visita",
     i: [
-      usaRufus
-        ? "Pendrive preparado com Rufus (MBR/FAT32), com os firmwares 240 e 250 do " + modelo
-        : "Pendrive FAT32 com o firmware homologado do " + modelo,
-      "Arquivos do pendrive conferidos",
+      usaPacote240
+        ? "Pendrive preparado pela formatação nativa do Windows (FAT32) ou Rufus (MBR/FAT32), com os firmwares 240 e 250 do " + modelo
+        : "Pendrive preparado pela formatação nativa do Windows (FAT32) ou Rufus (MBR/FAT32), com o firmware homologado do " + modelo,
+      "Feito a extração dos arquivos de atualização dos firmwares e copiado para o pendrive",
       "Segundo pendrive FAT32 de backup"
     ],
-    a: usaRufus ? "Uso de Diskpart é proibido." : null
+    a: null
   };
 
   const antiga = modelo === "XM3350"
