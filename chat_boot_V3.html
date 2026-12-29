@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Assistente de Troca Lexmark</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#eef1f5;color:#17202a}
+header{position:sticky;top:0;background:#0f5c9e;color:#fff;padding:12px 16px;font-weight:600;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:8px}
+header a{color:#fff;text-decoration:none;font-size:13px;border:1px solid rgba(255,255,255,.45);padding:5px 10px;border-radius:999px;white-space:nowrap}
+main{max-width:640px;margin:auto;padding:16px}
+.msg{background:#fff;border-radius:14px;padding:12px 14px;margin:0 40px 10px 0;line-height:1.45;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.eu{background:#d7ecff;margin:0 0 10px 60px}
+.alerta{border-left:5px solid #c0392b;background:#fff6f5}
+.progresso{font-size:12px;color:#4a5568;margin-bottom:6px}
+.modelo-card{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.05);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.modelo-card strong{font-size:16px}
+.modelo-acoes{display:flex;gap:8px;flex-wrap:wrap}
+label{display:flex;gap:10px;margin:10px 0;align-items:flex-start;cursor:pointer}
+input[type="checkbox"]{width:20px;height:20px;flex:none;margin-top:1px}
+#acoes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 40px}
+button,a.btn{display:inline-flex;align-items:center;justify-content:center;font:inherit;padding:10px 15px;border-radius:22px;border:1px solid #0f5c9e;background:#fff;color:#0f5c9e;cursor:pointer;text-decoration:none}
+button.p,a.btn.p{background:#0f5c9e;color:#fff}
+button.sec,a.btn.sec{background:#f3f7fb;font-size:14px;padding:8px 13px}
+button:disabled{opacity:.4;cursor:not-allowed}
+a{color:#0f5c9e}
+.erro-card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05);border-left:5px solid #0f5c9e}
+.erro-card.sev-bloqueante{border-left-color:#c0392b}
+.erro-card.sev-alta{border-left-color:#d97706}
+.erro-card.sev-media{border-left-color:#0f5c9e}
+.erro-card h3{margin:0 0 6px;font-size:16px}
+.erro-meta{font-size:12px;color:#4a5568;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:6px}
+.badge{background:#eef1f5;padding:2px 8px;border-radius:999px;font-weight:600}
+.erro-card ol{margin:6px 0 8px;padding-left:20px}
+.erro-card li{margin-bottom:5px}
+.filtro-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.busca{width:100%;padding:11px 14px;border-radius:12px;border:1px solid #cbd5e1;background:#fff;font:inherit;margin-bottom:10px}
+.chip{font-size:13px;padding:6px 12px;border-radius:999px}
+.chip.ativo{background:#0f5c9e;color:#fff}
+@media(max-width:520px){
+  .msg{margin-right:12px}
+  .eu{margin-left:28px}
+}
+</style>
+</head>
+<body>
+<header>
+  <span>Assistente de Troca Lexmark</span>
+  <a href="#erros">Erros comuns</a>
+</header>
+<main>
+  <div id="chat" aria-live="polite"></div>
+  <div id="acoes"></div>
+</main>
+<script>
+const MODELOS = ["XM3350", "M3350", "MS531", "CS632", "CS963"];
+
+const CONTATOS = [
+  { nome: "Jean: +55 48 99188-5716", fone: "5548991885716" },
+  { nome: "Rivaldo: +55 11 96668-6155", fone: "5511966686155" }
+];
+
+const CATEGORIAS_ERRO = ["Todas", "Firmware", "Rede", "Segurança", "Papel/Suprimentos", "RAT/Evidências"];
+
+const ERROS_COMUNS = [
+  {
+    id: "fw-230-250",
+    categoria: "Firmware",
+    severidade: "bloqueante",
+    modelos: ["XM3350", "M3350", "MS531", "CS632", "CS963"],
+    titulo: "Falha ou bloqueio ao tentar pular da versão 230 direto para 250",
+    sintoma: "Atualização rejeitada, travamento no pacote ou versão final não aplicada.",
+    causaRaiz: "Salto de pacote sem versão intermediária exigida pelo ciclo de firmware.",
+    passos: [
+      "Confirme a versão atual na página de rede/configurações antes de iniciar.",
+      "Aplique primeiro o pacote 240 via pendrive FAT32 e aguarde a reinicialização completa.",
+      "Só então aplique o pacote 250 e valide novamente a versão na página de rede."
+    ],
+    verificacao: "Página de rede exibe a versão 250/homologada sem pendência."
+  },
+  {
+    id: "pendrive-nao-lido",
+    categoria: "Firmware",
+    severidade: "alta",
+    modelos: ["XM3350", "M3350", "MS531", "CS632", "CS963"],
+    titulo: "Pendrive não reconhecido na porta USB do painel",
+    sintoma: "A impressora ignora o pendrive ou não exibe a pasta do firmware.",
+    causaRaiz: "Sistema de arquivos incompatível, tabela de partição incorreta ou mídia corrompida.",
+    passos: [
+      "Verifique se o pendrive está formatado em FAT32 (evite exFAT/NTFS).",
+      "Teste o segundo pendrive de backup e confira se os arquivos não estão corrompidos.",
+      "Se usar XM3350 ou MS531, recrie o pendrive com Rufus (MBR/FAT32); evite Diskpart."
+    ],
+    verificacao: "Menu USB reconhece o dispositivo e lista os arquivos do modelo."
+  },
+  {
+    id: "falha-fw-interrompida",
+    categoria: "Firmware",
+    severidade: "bloqueante",
+    modelos: ["XM3350", "M3350", "MS531", "CS632", "CS963"],
+    titulo: "Atualização de firmware trava ou reinicia em loop",
+    sintoma: "Barra parada por vários minutos ou reinicialização contínua após pacote.",
+    causaRaiz: "Queda de energia, pacote incompatível com o modelo ou pendrive instável.",
+    passos: [
+      "Aguarde ao menos 5 minutos antes de assumir travamento (alguns pacotes regravam módulos).",
+      "Se travar de vez, desligue, remova o pendrive e tente o pacote intermediário (240) em outra porta USB.",
+      "Em loop persistente, registre o código do painel e abra escalonamento com foto da etiqueta de série."
+    ],
+    verificacao: "Equipamento sobe no menu principal e exibe a versão homologada."
+  },
+  {
+    id: "conflito-ip-dhcp",
+    categoria: "Rede",
+    severidade: "alta",
+    modelos: ["XM3350", "M3350", "MS531", "CS632", "CS963"],
+    titulo: "Sem resposta na rede ou conflito de IP após troca",
+    sintoma: "Impressora não responde ao ping ou fica alternando endereço.",
+    causaRaiz: "DHCP ativo, digitação incorreta de máscara/gateway ou IP duplicado no segmento.",
+    passos: [
+      "Desative o DHCP em Rede/Portas e informe IP fixo, máscara e gateway anotados da antiga.",
+      "Confirme DNS primário e secundário/backup.",
+      "Para MS531, valide o padrão da agência (frequentemente final .215); para os demais, confira se o IP antigo não está duplicado."
+    ],
+    verificacao: "Teste de rede e impressão de teste concluem sem perda de pacotes."
+  },
+  {
+    id: "dns-rota-sem-saida",
+    categoria: "Rede",
+    severidade: "alta",
+    modelos: ["XM3350", "M3350", "MS531", "CS632", "CS963"],
+    titulo: "IP responde na rede local, mas falha em fila/portal/scan",
+    sintoma: "Impressora acessível no navegador local, porém sem comunicação com servidor ou digitalização.",
+    causaRaiz: "Gateway incorreto, DNS ausente ou porta/VLAN bloqueada no switch da agência.",
+    passos: [
+      "Compare máscara, gateway e DNS da nova impressora com a Página de Rede da antiga.",
+      "Teste o acesso ao painel web (EWS) a partir de uma estação na mesma VLAN.",
+      "Acione a rede local para validar porta/ACL da VLAN caso o IP esteja correto."
+    ],
+    verificacao: "Página de teste e envio de destino/fila concluem sem timeout."
+  },
+  {
+    id: "lista-restrita-bloqueio",
+    categoria: "Segurança",
+    severidade: "alta",
+    modelos: ["XM3350", "M3350", "MS531", "CS632", "CS963"],
+    titulo: "Bloqueio indevido em Lista de servidores restritos",
+    sintoma: "Trabalhos de impressão caem ou ficam bloqueados após mexer na impressora antiga.",
+    causaRaiz: "Regra aplicada ao IP errado ou escopo incorreto na lista de servidores restritos.",
+    passos: [
+      "Entre em Configurações > Rede/Portas > TCP/IP > Lista de servidores restritos.",
+      "Confirme se apenas o IP previsto no guia (ex.: 172.30.95.16) está configurado como bloqueio de impressão.",
+      "Reimprima a página de rede e valide o teste antes de encerrar o chamado."
+    ],
+    verificacao: "Impressão legítima passa e apenas o bloqueio exigido permanece ativo."
+  },
+  {
+    id: "copia-sem-cadeado",
+    categoria: "Segurança",
+    severidade: "alta",
+    modelos: ["XM3350", "M3350", "CS632", "CS963"],
+    titulo: "Função Cópia liberada ou sem cadeado na multifuncional",
+    sintoma: "Usuário consegue copiar sem restrição ou o ícone não reflete o bloqueio.",
+    causaRaiz: "Permissão de cópia não desmarcada ou ícone oculto/desalinhado no painel.",
+    passos: [
+      "Acesse Segurança > Métodos de Login > Gerenciar Permissões > Acesso às Funções.",
+      "Desmarque Copiar Função conforme o padrão do contrato e valide o cadeado na tela.",
+      "Em XM3350, revise também Configurações > Dispositivo > Ícones visíveis da tela inicial."
+    ],
+    verificacao: "Cadeado visível e tentativa de cópia sem permissão bloqueada."
+  },
+  {
+    id: "atalho-scan-sumiu",
+    categoria: "Segurança",
+    severidade: "media",
+    modelos: ["XM3350"],
+    titulo: "Atalhos de Cópia ou Perfis de digitalização não aparecem",
+    sintoma: "Tela inicial limpa ou sem os ícones exigidos após configuração.",
+    causaRaiz: "Ícones ocultos em Configurações > Dispositivo ou perfil de segurança restringindo a tela.",
+    passos: [
+      "Acesse Configurações > Dispositivo > Ícones visíveis da tela inicial.",
+      "Habilite Cópia e Perfis de digitalização e salve.",
+      "Teste o login/acesso com um usuário padrão da agência."
+    ],
+    verificacao: "Ambos os atalhos ficam visíveis e abrem sem pedir reconfiguração."
+  },
+  {
+    id: "suprimento-nao-reconhecido",
+    categoria: "Papel/Suprimentos",
+    severidade: "bloqueante",
+    modelos: ["XM3350", "M3350", "MS531", "CS632", "CS963"],
+    titulo: "Cartucho de toner ou unidade de imagem não reconhecida",
+    sintoma: "Mensagem de suprimento ausente, incompatível ou sem leitura após desembalar.",
+    causaRaiz: "Fita/trava de transporte residual, chip sujo ou encaixe incompleto no trilho.",
+    passos: [
+      "Desligue o equipamento, remova o conjunto e confira se todos os lacres e fitas protetoras saíram.",
+      "Limpe o contato do chip com pano seco sem fiapos (sem álcool abrasivo).",
+      "Reencaixe até o fim e ligue; se persistir, teste com o conjunto reserva homologado."
+    ],
+    verificacao: "Painel exibe status OK e permite imprimir a Página de Estatísticas."
+  },
+  {
+    id: "bandeja-bb",
+    categoria: "Papel/Suprimentos",
+    severidade: "media",
+    modelos: ["MS531"],
+    titulo: "Erro de papel ou ausência de cadastro na Plataforma BB",
+    sintoma: "Solicitação de papel incorreto nas bandejas ou chamado recusado no encerramento.",
+    causaRaiz: "Tamanho/tipo divergente nas bandejas ou cadastro pendente no sistema da agência.",
+    passos: [
+      "Em Papel > Configuração da bandeja, ajuste Bandeja 1 e Bandeja 2 para Universal / Papel Comum.",
+      "Confirme se o novo equipamento foi cadastrado na Plataforma BB.",
+      "Anexe Estatísticas e Rede da antiga e da nova na RAT."
+    ],
+    verificacao: "Impressão puxa da bandeja correta e o cadastro consta ativo."
+  },
+  {
+    id: "cor-registro-cs",
+    categoria: "Papel/Suprimentos",
+    severidade: "media",
+    modelos: ["CS632", "CS963"],
+    titulo: "Cores borradas, fantasmas ou desalinhadas na instalação",
+    sintoma: "Texto colorido com sombra, sangramento ou faixa lateral na página de teste.",
+    causaRaiz: "Assentamento inicial após transporte ou calibração de registro pendente.",
+    passos: [
+      "Imprima uma página de calibração/alinhamento ou execute o ajuste de registro no menu do dispositivo.",
+      "Verifique se o papel carregado corresponde ao tipo configurado (comum/Universal).",
+      "Se o defeito repetir em todas as cores, inspecione unidade de imagem/transferência."
+    ],
+    verificacao: "Amostra de teste sai nítida, sem sobreposição de canais."
+  },
+  {
+    id: "rat-reprovada-evidencias",
+    categoria: "RAT/Evidências",
+    severidade: "alta",
+    modelos: ["XM3350", "M3350", "MS531", "CS632", "CS963"],
+    titulo: "RAT devolvida pelo suporte por evidência incompleta",
+    sintoma: "Chamado retorna ao técnico após o atendimento.",
+    causaRaiz: "Falta de relatório da impressora antiga, versão ilegível ou divergência entre NS e IP.",
+    passos: [
+      "Confira se há Estatísticas e Rede tanto da ANTIGA quanto da NOVA.",
+      "Confirme que a foto da rede mostra claramente o firmware aplicado e o IP final.",
+      "Revise se NS antigo, NS novo e validação de testes batem com as fotos anexadas."
+    ],
+    verificacao: "Checklist da etapa Encerramento da RAT 100% marcado antes de sair."
+  }
+];
+
+const ETAPA_NOVA_BASE = {
+  t: "Preparar a nova",
+  i: [
+    "Desembalada e sem lacres",
+    "Toner, unidade de imagem e bandeja adicional instalados",
+    "Assistente inicial concluído"
+  ],
+  a: null
+};
+
+const ETAPA_FIRMWARE = {
+  t: "Firmware (obrigatório)",
+  i: [
+    "Pendrive na USB do painel e pasta do modelo selecionada",
+    "Se está na versão 230: atualizar para 240 e reiniciar",
+    "Depois atualizar para 250 e reiniciar"
+  ],
+  a: "Na versão 230, não é possível pular direto para a 250.273."
+};
+
+const ETAPA_TESTES = {
+  t: "Testes e relatórios da nova",
+  i: [
+    "Impressão de teste validada",
+    "Página de Estatísticas da NOVA impressa",
+    "Página de Rede da NOVA impressa"
+  ],
+  a: null
+};
+
+const ETAPA_FINAL = {
+  t: "Finalização: enviar ao suporte que estiver acompanhando",
+  i: [
+    "Fotos das etiquetas de série",
+    "Foto da página de rede (mostrando v250)",
+    "Foto das estatísticas",
+    "Foto do teste de impressão",
+    "Fotos da instalação concluída"
+  ],
+  a: null
+};
+
+const ETAPA_RAT = {
+  t: "Encerramento da RAT",
+  i: [
+    "Anexadas: Estatísticas e Rede da antiga",
+    "Anexadas: Estatísticas e Rede da nova",
+    "Registrados: NS antigo e NS novo",
+    "Registrado: IP configurado",
+    "Registrada: validação dos testes"
+  ],
+  a: "Sem essas evidências, o chamado volta para o técnico."
+};
+
+function montarRoteiro(modelo) {
+  const isMfpAntiga = modelo === "XM3350" || modelo === "M3350" || modelo === "CS632" || modelo === "CS963";
+  const usaRufus = modelo === "XM3350" || modelo === "MS531";
+
+  const antes = {
+    t: "Antes da visita",
+    i: [
+      usaRufus
+        ? `Pendrive preparado com Rufus (MBR/FAT32), com os firmwares 240 e 250 do ${modelo}`
+        : `Pendrive FAT32 com o firmware homologado do ${modelo}`,
+      "Arquivos do pendrive conferidos",
+      "Segundo pendrive FAT32 de backup"
+    ],
+    a: usaRufus ? "Uso de Diskpart é proibido." : null
+  };
+
+  const antiga = modelo === "XM3350"
+    ? {
+        t: "Preparar a impressora antiga",
+        i: [
+          "IP, máscara, gateway e NS da antiga registrados",
+          "Bloquear o IP 172.30.95.16 (somente impressão) em Rede/Portas > TCP/IP > Lista de servidores restritos",
+          "Segurança > Métodos de Login > Gerenciar Permissões > Acesso às Funções: Copiar Função desmarcada",
+          "Cadeado validado na função cópia",
+          "Página de Estatísticas da ANTIGA impressa",
+          "Página de Rede da ANTIGA impressa"
+        ],
+        a: "NÃO retire o equipamento antigo do local."
+      }
+    : modelo === "MS531"
+    ? {
+        t: "Preparar a impressora antiga",
+        i: [
+          "IP, máscara, gateway e NS da antiga registrados",
+          "Bloquear o IP 172.30.95.16 (somente impressão) em Rede/Portas > TCP/IP > Lista de servidores restritos",
+          "Página de Estatísticas da ANTIGA impressa",
+          "Página de Rede da ANTIGA impressa"
+        ],
+        a: "NÃO retire o equipamento antigo do local."
+      }
+    : {
+        t: "Preparar a impressora antiga",
+        i: [
+          "IP, máscara, gateway e NS da antiga registrados",
+          "Autenticado em Configurações (senha: consulte o guia)",
+          "Rede/Portas > TCP/IP > Lista de servidores restritos: IP do guia adicionado",
+          "Opções da lista: Bloquear somente impressão",
+          ...(isMfpAntiga ? ["Se for multifuncional: cópia bloqueada e cadeado validado"] : []),
+          "Página de Estatísticas da ANTIGA impressa",
+          "Página de Rede da ANTIGA impressa"
+        ],
+        a: null
+      };
+
+  const rede = {
+    t: "Configurar a rede",
+    i: [
+      modelo === "XM3350" || modelo === "MS531"
+        ? "Configurações > Rede/Portas > Ethernet > IPv4 > Desativar DHCP > Adicionar IP fixo"
+        : "Configurações > Rede/Portas > TCP/IP > Definir endereço IP estático (ou Ethernet > IPv4, sem DHCP)",
+      "IP, máscara e gateway informados e salvos",
+      "DNS e DNS backup configurados",
+      "Endereços conferidos"
+    ],
+    a: modelo === "MS531"
+      ? "MS531: IP fixo geralmente com final .215. Confira o padrão da agência."
+      : "Use o mesmo IP da impressora antiga."
+  };
+
+  const extras = [];
+  if (modelo === "XM3350") {
+    extras.push({
+      t: "Ajustes da XM3350",
+      i: [
+        "Configurações > Dispositivo > Ícones visíveis da tela inicial",
+        "Ícones de atalho: Cópia habilitada",
+        "Ícones de atalho: Perfis de digitalização habilitados"
+      ],
+      a: null
+    });
+    extras.push({
+      t: "Configuração das bandejas (XM3350)",
+      i: [
+        "1. Desvincular as bandejas: Configurações > Papel > Config. de bandeja > Vincular bandejas > Desativado",
+        "2. Acessar Configurações > Papel > Config. de bandeja > Tamanho/tipo do papel",
+        "2. Bandeja 1: tamanho A5; tipo Cartão (se imprimir cartões) ou Papel comum (se só A5)",
+        "2. Bandeja 2: tamanho A4, tipo Papel comum (tipo igual ao papel carregado)",
+        "3. Origem padrão: selecionar Bandeja 2 (vale para todos os trabalhos)",
+        "4. Carregamento A5: configurar Margem longa se necessário (vale para todas as origens) e ajustar guias da Bandeja 1 ao tamanho A5"
+      ],
+      a: "Bandeja 1 aceita apenas um tipo configurável por vez. Padrão de fábrica da origem é Bandeja 1; vinculação exige mesmo tamanho e tipo."
+    });
+  }
+  if (modelo === "MS531") {
+    extras.push({
+      t: "Ajustes da MS531",
+      i: [
+        "Papel > Configuração da bandeja > Tamanho/Tipo do Papel",
+        "Bandeja 1: Universal / Papel Comum",
+        "Bandeja 2: Universal / Papel Comum",
+        "Nova impressora cadastrada na Plataforma BB"
+      ],
+      a: null
+    });
+  }
+
+  return [antes, antiga, ETAPA_NOVA_BASE, ETAPA_FIRMWARE, rede, ...extras, ETAPA_TESTES, ETAPA_FINAL, ETAPA_RAT];
+}
+
+const ROTEIROS = Object.fromEntries(MODELOS.map(m => [m, montarRoteiro(m)]));
+
+// Desativado: campo "Dados rápidos da RAT"
+const HABILITAR_DADOS_RAT = false;
+
+const STORAGE_KEY = "troca2_cache_2h";
+const CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2 horas
+
+let estado = {
+  m: null,
+  n: 0,
+  checks: {}
+};
+
+function limparCache() {
+  estado = { m: null, n: 0, checks: {} };
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch (e) {}
+}
+
+function carregarCache() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const payload = JSON.parse(raw);
+    if (!payload || typeof payload.expiraEm !== "number" || Date.now() > payload.expiraEm) {
+      localStorage.removeItem(STORAGE_KEY);
+      return;
+    }
+    const s = payload.estado;
+    if (s && MODELOS.includes(s.m)) {
+      const maxN = ROTEIROS[s.m].length;
+      const nValido = Number.isInteger(s.n) ? Math.max(0, Math.min(s.n, maxN)) : 0;
+      estado = {
+        m: s.m,
+        n: nValido,
+        checks: s.checks && typeof s.checks === "object" ? s.checks : {}
+      };
+    }
+  } catch (e) {}
+}
+
+function salvar() {
+  try {
+    if (!estado.m) {
+      localStorage.removeItem(STORAGE_KEY);
+      return;
+    }
+    const payload = {
+      expiraEm: Date.now() + CACHE_TTL_MS,
+      estado
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch (e) {}
+}
+
+carregarCache();
+
+const chat = document.getElementById("chat");
+const acoes = document.getElementById("acoes");
+
+function el(tag, texto, classe) {
+  const e = document.createElement(tag);
+  if (texto !== null && texto !== undefined) e.textContent = texto;
+  if (classe) e.className = classe;
+  return e;
+}
+
+function botao(texto, fn, classe) {
+  const b = el("button", texto, classe);
+  b.type = "button";
+  b.onclick = fn;
+  acoes.appendChild(b);
+  return b;
+}
+
+function linkBtn(texto, href, classe) {
+  const a = el("a", texto, "btn" + (classe ? " " + classe : ""));
+  a.href = href;
+  return a;
+}
+
+function ir(m, n, limparTudo = false) {
+  if (limparTudo) {
+    limparCache();
+    location.hash = "";
+    mostrar();
+    return;
+  }
+  estado = {
+    m,
+    n,
+    checks: estado.checks
+  };
+  salvar();
+  location.hash = "";
+  mostrar();
+}
+
+function chaveEtapa(modelo, idx) {
+  return `${modelo}:${idx}`;
+}
+
+function parseHash() {
+  const h = location.hash || "";
+  if (!h.startsWith("#erros")) return null;
+  const partes = h.split("/");
+  const modelo = partes[1] && MODELOS.includes(partes[1]) ? partes[1] : "TODOS";
+  return { pagina: "erros", modelo };
+}
+
+function mostrarErros(modeloInicial) {
+  chat.textContent = "";
+  acoes.textContent = "";
+
+  let filtroModelo = modeloInicial || "TODOS";
+  let filtroCategoria = "Todas";
+
+  const topo = el("div", null, "msg");
+  topo.appendChild(el("strong", "Erros comuns na instalação"));
+  topo.appendChild(el("p", "Filtre por modelo, categoria ou palavra-chave para diagnosticar e validar."));
+  chat.appendChild(topo);
+
+  const busca = document.createElement("input");
+  busca.type = "search";
+  busca.className = "busca";
+  busca.placeholder = "Buscar erro (ex.: 230, IP, cadeado, toner, RAT, BB)...";
+  busca.autocomplete = "off";
+  chat.appendChild(busca);
+
+  const barraModelo = el("div", null, "filtro-bar");
+  const barraCat = el("div", null, "filtro-bar");
+  const listaContainer = document.createElement("div");
+  chat.appendChild(barraModelo);
+  chat.appendChild(barraCat);
+  chat.appendChild(listaContainer);
+
+  const chipsModelo = new Map();
+  ["TODOS", ...MODELOS].forEach(m => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = m === "TODOS" ? "Todos modelos" : m;
+    b.className = "chip";
+    b.onclick = () => {
+      filtroModelo = m;
+      atualizarChips();
+      renderLista();
+    };
+    chipsModelo.set(m, b);
+    barraModelo.appendChild(b);
+  });
+
+  const chipsCat = new Map();
+  CATEGORIAS_ERRO.forEach(cat => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = cat;
+    b.className = "chip";
+    b.onclick = () => {
+      filtroCategoria = cat;
+      atualizarChips();
+      renderLista();
+    };
+    chipsCat.set(cat, b);
+    barraCat.appendChild(b);
+  });
+
+  function atualizarChips() {
+    chipsModelo.forEach((btn, m) => btn.classList.toggle("ativo", filtroModelo === m));
+    chipsCat.forEach((btn, cat) => btn.classList.toggle("ativo", filtroCategoria === cat));
+  }
+
+  function normalizar(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  }
+
+  function renderLista() {
+    const q = normalizar(busca.value).trim();
+    const filtrados = ERROS_COMUNS.filter(item => {
+      const okModelo = filtroModelo === "TODOS" || item.modelos.includes(filtroModelo);
+      const okCat = filtroCategoria === "Todas" || item.categoria === filtroCategoria;
+      if (!okModelo || !okCat) return false;
+      if (!q) return true;
+
+      const texto = normalizar([
+        item.titulo,
+        item.sintoma,
+        item.causaRaiz,
+        item.verificacao,
+        item.categoria,
+        item.severidade,
+        ...(item.passos || []),
+        ...(item.modelos || [])
+      ].join(" "));
+      return texto.includes(q);
+    });
+
+    listaContainer.textContent = "";
+    if (!filtrados.length) {
+      listaContainer.appendChild(el("div", "Nenhum erro encontrado para esse filtro.", "msg"));
+      return;
+    }
+
+    filtrados.forEach(item => {
+      const card = el("div", null, `erro-card sev-${item.severidade}`);
+      const meta = el("div", null, "erro-meta");
+      meta.appendChild(el("span", item.categoria, "badge"));
+      meta.appendChild(el("span", `Severidade: ${item.severidade}`, "badge"));
+      meta.appendChild(el("span", item.modelos.join(", ")));
+      card.appendChild(meta);
+
+      card.appendChild(el("h3", item.titulo));
+      card.appendChild(el("p", `Sintoma: ${item.sintoma}`));
+      card.appendChild(el("p", `Causa provável: ${item.causaRaiz}`));
+
+      const ol = document.createElement("ol");
+      item.passos.forEach(p => ol.appendChild(el("li", p)));
+      card.appendChild(ol);
+
+      card.appendChild(el("p", `Como verificar: ${item.verificacao}`));
+      listaContainer.appendChild(card);
+    });
+  }
+
+  const dispararBusca = () => renderLista();
+  busca.addEventListener("input", dispararBusca);
+  busca.addEventListener("search", dispararBusca);
+  busca.addEventListener("keydown", e => {
+    if (e.key === "Enter") e.preventDefault();
+  });
+
+  atualizarChips();
+  renderLista();
+
+  acoes.appendChild(linkBtn(estado.m ? `Voltar ao roteiro (${estado.m})` : "Voltar à tela inicial", "#", "p"));
+  scrollTo(0, 0);
+}
+
+function mostrar() {
+  const rota = parseHash();
+  if (rota && rota.pagina === "erros") {
+    mostrarErros(rota.modelo);
+    return;
+  }
+
+  chat.textContent = "";
+  acoes.textContent = "";
+
+  if (!estado.m) {
+    chat.appendChild(el("div", "Olá! Qual é o modelo da impressora deste chamado?", "msg"));
+
+    MODELOS.forEach(m => {
+      const card = el("div", null, "modelo-card");
+      card.appendChild(el("strong", m));
+      const grp = el("div", null, "modelo-acoes");
+
+      const btnIniciar = document.createElement("button");
+      btnIniciar.type = "button";
+      btnIniciar.className = "p";
+      btnIniciar.textContent = "Iniciar roteiro";
+      btnIniciar.onclick = () => ir(m, 0);
+
+      grp.append(btnIniciar, linkBtn("Erros comuns", `#erros/${m}`, "sec"));
+      card.appendChild(grp);
+      chat.appendChild(card);
+    });
+
+    const contatos = el("div", null, "msg");
+    contatos.appendChild(el("strong", "Contatos"));
+    CONTATOS.forEach(({ nome, fone }) => {
+      const p = el("p");
+      const l = el("a", nome);
+      l.href = "https://wa.me/" + fone;
+      l.target = "_blank";
+      l.rel = "noopener noreferrer";
+      p.append(l);
+      contatos.appendChild(p);
+    });
+    chat.appendChild(contatos);
+    return;
+  }
+
+  const lista = ROTEIROS[estado.m];
+  const topoModelo = el("div", null, "msg eu");
+  topoModelo.appendChild(el("div", `Modelo: ${estado.m}`));
+  const atalho = linkBtn("Erros comuns deste modelo", `#erros/${estado.m}`, "sec");
+  atalho.style.marginTop = "8px";
+  topoModelo.appendChild(atalho);
+  chat.appendChild(topoModelo);
+
+  if (estado.n >= lista.length) {
+    chat.appendChild(el("div", "Todas as etapas foram marcadas. Confira os anexos da RAT antes de sair do local.", "msg"));
+  } else {
+    const etapa = lista[estado.n];
+    const k = chaveEtapa(estado.m, estado.n);
+    const marcados = Array.isArray(estado.checks[k])
+      ? estado.checks[k]
+      : etapa.i.map(() => false);
+
+    const bloco = el("div", null, "msg");
+    bloco.appendChild(el("div", `Etapa ${estado.n + 1} de ${lista.length}`, "progresso"));
+    bloco.appendChild(el("strong", etapa.t));
+    chat.appendChild(bloco);
+
+    if (etapa.a) {
+      const aviso = el("div", null, "msg alerta");
+      etapa.a.split(/(https:\/\/wa\.me\/\d+)/).forEach(p => {
+        if (p.startsWith("https://")) {
+          const l = el("a", "Abrir conversa");
+          l.href = p;
+          l.target = "_blank";
+          l.rel = "noopener noreferrer";
+          aviso.append(l);
+        } else {
+          aviso.append(p);
+        }
+      });
+      chat.appendChild(aviso);
+    }
+
+    const caixa = el("div", null, "msg");
+    const inputs = etapa.i.map((texto, idx) => {
+      const l = el("label");
+      const c = el("input");
+      c.type = "checkbox";
+      c.checked = Boolean(marcados[idx]);
+      l.append(c, el("span", texto));
+      caixa.appendChild(l);
+      return c;
+    });
+    chat.appendChild(caixa);
+
+    const ok = botao("Concluído, próxima", () => ir(estado.m, estado.n + 1), "p");
+    const atualizarEstado = () => {
+      estado.checks[k] = inputs.map(c => c.checked);
+      salvar();
+      ok.disabled = inputs.some(c => !c.checked);
+    };
+    atualizarEstado();
+    caixa.onchange = atualizarEstado;
+  }
+
+  if (estado.n > 0) botao("Voltar", () => ir(estado.m, estado.n - 1));
+  botao("Novo chamado", () => {
+    if (confirm("Apagar o andamento atual?")) ir(null, 0, true);
+  });
+  scrollTo(0, 0);
+}
+
+window.addEventListener("hashchange", mostrar);
+mostrar();
+</script>
+</body>
+</html>
